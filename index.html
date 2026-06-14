@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>סיכום שבועי</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script crossorigin src="https://unpkg.com/react@17/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@17/umd/react-dom.development.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/prop-types/prop-types.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/recharts@1.8.5/umd/Recharts.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+    <style>
+      html,body,#root { height:100%; }
+    </style>
+  </head>
+  <body class="bg-gradient-to-br from-purple-50 to-blue-50 font-sans">
+    <div id="root"></div>
+
+    <script type="text/babel">
+    const { useState } = React;
+    const { LineChart, Line, BarChart, Bar, RadarChart, Radar, PolarGrid, PolarAngleAxis, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } = Recharts;
+
+    const days = ['יום א׳', 'יום ב׳', 'יום ג׳', 'יום ד׳', 'יום ה׳', 'יום ו׳', 'שבת'];
+
+    const defaultData = [
+      { day: 'יום א׳', זיהוי: 2, החלפה: 1, אקו: 6, שביעות: 55 },
+      { day: 'יום ב׳', זיהוי: 3, החלפה: 2, אקו: 7, שביעות: 62 },
+      { day: 'יום ג׳', זיהוי: 2, החלפה: 2, אקו: 5, שביעות: 58 },
+      { day: 'יום ד׳', זיהוי: 4, החלפה: 3, אקו: 8, שביעות: 70 },
+      { day: 'יום ה׳', זיהוי: 3, החלפה: 3, אקו: 7, שביעות: 72 },
+      { day: 'יום ו׳', זיהוי: 5, החלפה: 4, אקו: 9, שביעות: 80 },
+      { day: 'שבת',   זיהוי: 4, החלפה: 4, אקו: 8, שביעות: 78 },
+    ];
+
+    const ecoOptions = ['פעילות גופנית', 'תזונה בריאה', 'יצירה', 'משמעות', 'סביבה אנושית', 'סביבה פיזית'];
+
+    const defaultEco = {
+      'פעילות גופנית': 5,
+      'תזונה בריאה': 6,
+      'יצירה': 3,
+      'משמעות': 4,
+      'סביבה אנושית': 5,
+      'סביבה פיזית': 4,
+    };
+
+    const anchors = [
+      'המחשבה הזו היא רק פרשנות של המוח שלי',
+      'אני המנהל של המחשבות שלי',
+      'אני יכול לשנות דפוסים ישנים',
+      'אני לומד לדבר אל עצמי בכבוד',
+      'יש לי את היכולת לבחור מחשבה מאוזנת',
+      'המוח שלי גמיש ומשתנה',
+      'אני לא חייב להאמין לכל מחשבה',
+      'ההצלחה היא בזיהוי ועצירה',
+      'אני ממשיך גם כשלא מצליח',
+      'אני בוחר להשקיע בבניית המציאות שלי',
+    ];
+
+    const defaultAnchorCount = {
+      'המחשבה הזו היא רק פרשנות של המוח שלי': 2,
+      'אני המנהל של המחשבות שלי': 1,
+      'אני יכול לשנות דפוסים ישנים': 3,
+      'אני לומד לדבר אל עצמי בכבוד': 1,
+      'יש לי את היכולת לבחור מחשבה מאוזנת': 0,
+      'המוח שלי גמיש ומשתנה': 0,
+      'אני לא חייב להאמין לכל מחשבה': 0,
+      'ההצלחה היא בזיהוי ועצירה': 0,
+      'אני ממשיך גם כשלא מצליח': 0,
+      'אני בוחר להשקיע בבניית המציאות שלי': 0,
+    };
+
+    const questions = [
+      { id: 'q1', label: 'איזה טריגר חזר הכי הרבה השבוע?' },
+      { id: 'q2', label: 'איזו מחשבה מחלישה הייתה הכי חזקה?' },
+      { id: 'q3', label: 'מה הפתיע אותי לגבי עצמי השבוע?' },
+      { id: 'q4', label: 'באיזה רגע פעלתי אחרת מהאדם שהייתי בעבר?' },
+      { id: 'q5', label: 'מה זה מלמד אותי על מי שאני הופך להיות?' },
+      { id: 'q6', label: 'מה אני רוצה לקחת איתי לשבוע הבא?' },
+      { id: 'q7', label: 'אם הייתי פוגש את עצמי מלפני חודש, איזה שינוי הוא היה מבחין בי?' },
+    ];
+
+    const newIdentityTraits = ['ביטחון', 'קבלה עצמית', 'יציבות', 'אומץ', 'התמדה', 'גבולות בריאים', 'חמלה עצמית'];
+
+    function avg(arr) {
+      return (arr.reduce((a, b) => a + b, 0) / arr.length).toFixed(1);
+    }
+
+    function ScoreCard({ label, value, max, color }) {
+      const pct = Math.round((value / max) * 100);
+      return (
+        <div className="bg-white rounded-2xl shadow p-4 flex flex-col items-center gap-2 min-w-0">
+          <span className="text-xs text-gray-500 text-center">{label}</span>
+          <div className="relative w-16 h-16">
+            <svg viewBox="0 0 36 36" className="w-16 h-16 -rotate-90">
+              <circle cx="18" cy="18" r="15.9" fill="none" stroke="#f0f0f0" strokeWidth="3" />
+              <circle cx="18" cy="18" r="15.9" fill="none" stroke={color} strokeWidth="3"
+                strokeDasharray={`${pct} 100`} strokeLinecap="round" />
+            </svg>
+            <span className="absolute inset-0 flex items-center justify-center text-sm font-bold" style={{ color }}>{value}</span>
+          </div>
+          <span className="text-xs text-gray-400">מתוך {max}</span>
+        </div>
+      );
+    }
+
+    function Section({ title, children }) {
+      return (
+        <div className="mb-8">
+          <h3 className="text-lg font-bold text-purple-800 mb-4 border-b border-purple-100 pb-2">{title}</h3>
+          {children}
+        </div>
+      );
+    }
+
+    function App() {
+      const [answers, setAnswers] = useState({});
+      const [selectedTraits, setSelectedTraits] = useState([]);
+      const [weekScore, setWeekScore] = useState(70);
+      const [tab, setTab] = useState('graphs');
+
+      const [data, setData] = useState(defaultData);
+      const [eco, setEco] = useState(defaultEco);
+      const [anchorCount, setAnchorCount] = useState(defaultAnchorCount);
+
+      const ecoData = Object.entries(eco).map(([name, value]) => ({ name, value }));
+      const anchorData = Object.entries(anchorCount)
+        .filter(([, v]) => v > 0)
+        .map(([name, value]) => ({ name: name.substring(0, 20) + '...', value }));
+
+      const avgZihui = avg(data.map(d => Number(d.זיהוי || 0)));
+      const avgHachlafa = avg(data.map(d => Number(d.החלפה || 0)));
+      const avgEco = avg(data.map(d => Number(d.אקו || 0)));
+      const avgSavlanut = avg(data.map(d => Number(d.שביעות || 0)));
+
+      const radarData = [
+        { subject: 'זיהוי', value: Math.round(avgZihui * 20) },
+        { subject: 'עצירה', value: Math.round(avgHachlafa * 18) },
+        { subject: 'החלפה', value: Math.round(avgHachlafa * 22) },
+        { subject: 'זהות חדשה', value: Math.round(avgHachlafa * 20) },
+        { subject: 'אקו-סיסטם', value: Math.round(avgEco * 10) },
+      ];
+
+      function parseBooleanLike(v) {
+        if (v === undefined || v === null) return 0;
+        const s = String(v).trim();
+        if (s === '') return 0;
+        if (!isNaN(Number(s))) return Number(s);
+        if (/^(true|yes|כן|y)$/i.test(s)) return 1;
+        return 0;
+      }
+
+      const handleCSVFile = (file) => {
+        if (!file) return;
+        Papa.parse(file, {
+          header: true,
+          skipEmptyLines: true,
+          complete: (res) => {
+            const rows = res.data;
+            const mapped = rows.map(row => {
+              let day = row.day || row.Day || row.יום || row.date || row.Date || '';
+              if (day && !/[א-ת]/.test(day)) {
+                const d = new Date(day);
+                if (!isNaN(d)) day = days[d.getDay()];
+              }
+              if (!day) day = row['יום'] || '';
+              return {
+                day: day || '',
+                זיהוי: Number(row['זיהוי'] ?? row['zihui'] ?? row['identify'] ?? 0),
+                החלפה: Number(row['החלפה'] ?? row['hachlafa'] ?? row['replace'] ?? 0),
+                אקו: Number(row['אקו'] ?? row['eco'] ?? 0),
+                שביעות: Number(row['שביעות'] ?? row['satisfaction'] ?? row['satisf'] ?? 0),
+                _raw: row,
+              };
+            });
+
+            const ecoAgg = {};
+            ecoOptions.forEach(opt => ecoAgg[opt] = 0);
+            rows.forEach(r => {
+              ecoOptions.forEach(opt => {
+                if (r[opt] !== undefined) {
+                  ecoAgg[opt] += parseBooleanLike(r[opt]);
+                }
+              });
+            });
+            const ecoFinal = {};
+            ecoOptions.forEach(opt => {
+              ecoFinal[opt] = rows.length ? Math.round((ecoAgg[opt] / rows.length) * 10) / 10 : defaultEco[opt];
+            });
+
+            const anchorsAgg = { ...defaultAnchorCount };
+            rows.forEach(r => {
+              const aField = r['anchors'] || r['anchor'] || r['משפטי עוגן'] || r['anchor_selected'];
+              if (aField) {
+                const parts = String(aField).split(/[;,|]/).map(s=>s.trim()).filter(Boolean);
+                parts.forEach(p => {
+                  const match = anchors.find(a => p.includes(a) || a.includes(p) || a.startsWith(p) || p.startsWith(a));
+                  if (match) anchorsAgg[match] = (anchorsAgg[match] || 0) + 1;
+                });
+              }
+            });
+
+            setData(mapped);
+            setEco(ecoFinal);
+            setAnchorCount(anchorsAgg);
+            setTab('graphs');
+          }
+        });
+      };
+
+      const toggleTrait = (t) => {
+        setSelectedTraits(prev => prev.includes(t) ? prev.filter(x => x !== t) : [...prev, t]);
+      };
+
+      return (
+        <div dir="rtl" className="min-h-screen p-4">
+          <div className="max-w-2xl mx-auto">
+
+            <div className="text-center mb-6">
+              <h1 className="text-2xl font-bold text-purple-900">סיכום שבועי</h1>
+              <p className="text-purple-500 text-sm mt-1">חיווט מחדש של המוח הרגיש</p>
+              <p className="text-gray-400 text-xs mt-1">שבוע 1 מתוך 3</p>
+            </div>
+
+            <div className="flex items-center justify-center gap-3 mb-4">
+              <label className="text-sm text-gray-600">ייבוא CSV מהשאלון היומי:</label>
+              <input type="file" accept=".csv" onChange={e => { const f = e.target.files && e.target.files[0]; if(f) handleCSVFile(f); }} className="text-sm" />
+              <button onClick={() => { setData(defaultData); setEco(defaultEco); setAnchorCount(defaultAnchorCount); }} className="text-sm text-purple-600">איפוס לדאטה דמו</button>
+            </div>
+
+            <div className="flex gap-2 mb-6 bg-white rounded-xl p-1 shadow-sm">
+              {[
+                { id: 'graphs', label: '📊 גרפים' },
+                { id: 'insights', label: '🔍 תובנות' },
+                { id: 'questions', label: '✍️ שאלות' },
+              ].map(t => (
+                <button key={t.id} onClick={() => setTab(t.id)}
+                  className={`flex-1 py-2 rounded-lg text-sm font-medium transition-all ${tab === t.id ? 'bg-purple-600 text-white shadow' : 'text-gray-500 hover:bg-purple-50'}`}>
+                  {t.label}
+                </button>
+              ))}
+            </div>
+
+            {tab === 'graphs' && (
+              <div>
+                <Section title="ממוצעי השבוע">
+                  <div className="grid grid-cols-4 gap-3">
+                    <ScoreCard label="זיהויים ביום" value={avgZihui} max={10} color="#7c3aed" />
+                    <ScoreCard label="החלפות ביום" value={avgHachlafa} max={10} color="#2563eb" />
+                    <ScoreCard label="אקו-סיסטם" value={avgEco} max={10} color="#059669" />
+                    <ScoreCard label="שביעות רצון" value={avgSavlanut} max={100} color="#d97706" />
+                  </div>
+                </Section>
+
+                <Section title="מגמת זיהוי והחלפה לאורך השבוע">
+                  <div className="bg-white rounded-2xl shadow p-4">
+                    <ResponsiveContainer width="100%" height={200}>
+                      <LineChart data={data}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+                        <XAxis dataKey="day" tick={{ fontSize: 11 }} />
+                        <YAxis tick={{ fontSize: 11 }} />
+                        <Tooltip />
+                        <Legend />
+                        <Line type="monotone" dataKey="זיהוי" stroke="#7c3aed" strokeWidth={2} dot={{ r: 4 }} />
+                        <Line type="monotone" dataKey="החלפה" stroke="#2563eb" strokeWidth={2} dot={{ r: 4 }} />
+                      </LineChart>
+                    </ResponsiveContainer>
+                  </div>
+                </Section>
+
+                <Section title="שביעות רצון יומית (1–100)">
+                  <div className="bg-white rounded-2xl shadow p-4">
+                    <ResponsiveContainer width="100%" height={180}>
+                      <LineChart data={data}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+                        <XAxis dataKey="day" tick={{ fontSize: 11 }} />
+                        <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} />
+                        <Tooltip />
+                        <Line type="monotone" dataKey="שביעות" stroke="#d97706" strokeWidth={2} dot={{ r: 4 }} fill="#fef3c7" />
+                      </LineChart>
+                    </ResponsiveContainer>
+                  </div>
+                </Section>
+
+                <Section title="תמיכת אקו-סיסטם לאורך השבוע">
+                  <div className="bg-white rounded-2xl shadow p-4">
+                    <ResponsiveContainer width="100%" height={180}>
+                      <BarChart data={ecoData}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+                        <XAxis dataKey="name" tick={{ fontSize: 10 }} />
+                        <YAxis domain={[0, 7]} tick={{ fontSize: 11 }} />
+                        <Tooltip />
+                        <Bar dataKey="value" fill="#059669" radius={[6, 6, 0, 0]} name="ימים בשבוע" />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </Section>
+
+                <Section title="מפת כישורי החיווט השבועית">
+                  <div className="bg-white rounded-2xl shadow p-4">
+                    <ResponsiveContainer width="100%" height={220}>
+                      <RadarChart data={radarData}>
+                        <PolarGrid />
+                        <PolarAngleAxis dataKey="subject" tick={{ fontSize: 12 }} />
+                        <Radar name="השבוע" dataKey="value" stroke="#7c3aed" fill="#7c3aed" fillOpacity={0.3} />
+                      </RadarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </Section>
+
+                {anchorData.length > 0 && (
+                  <Section title="משפטי עוגן שנבחרו השבוע">
+                    <div className="bg-white rounded-2xl shadow p-4">
+                      <ResponsiveContainer width="100%" height={160}>
+                        <BarChart data={anchorData} layout="vertical">
+                          <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+                          <XAxis type="number" tick={{ fontSize: 11 }} />
+                          <YAxis dataKey="name" type="category" tick={{ fontSize: 10 }} width={140} />
+                          <Tooltip />
+                          <Bar dataKey="value" fill="#7c3aed" radius={[0, 6, 6, 0]} name="פעמים" />
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </Section>
+                )}
+              </div>
+            )}
+
+            {tab === 'insights' && (
+              <div>
+                <Section title="תובנות השבוע">
+                  <div className="space-y-3">
+                    {[
+                      { icon: '📈', color: 'purple', text: `זיהית בממוצע ${avgZihui} טריגרים ביום — יכולת הזיהוי שלך מתחזקת.` },
+                      { icon: '🔄', color: 'blue', text: `הצלחת להחליף מחשבה ${avgHachlafa} פעמים ביום בממוצע.` },
+                      { icon: '🌱', color: 'green', text: `האקו-סיסטם שלך תמך בך בציון ממוצע של ${avgEco}/10.` },
+                      { icon: '⭐', color: 'yellow', text: `שביעות הרצון הכללית שלך עמדה על ${avgSavlanut}/100 בממוצע.` },
+                    ].map((item, i) => (
+                      <div key={i} className={`bg-${item.color}-50 border border-${item.color}-100 rounded-xl p-4 flex gap-3 items-start`}>
+                        <span className="text-xl">{item.icon}</span>
+                        <p className="text-sm text-gray-700">{item.text}</p>
+                      </div>
+                    ))}
+                  </div>
+                </Section>
+
+                <Section title="תכונות זהות חדשה שהתחזקו השבוע">
+                  <p className="text-sm text-gray-500 mb-3">סמן את התכונות שהרגשת שהתחזקו בך השבוע:</p>
+                  <div className="flex flex-wrap gap-2">
+                    {newIdentityTraits.map(t => (
+                      <button key={t} onClick={() => toggleTrait(t)}
+                        className={`px-3 py-2 rounded-full text-sm border transition-all ${selectedTraits.includes(t) ? 'bg-purple-600 text-white border-purple-600' : 'bg-white text-gray-600 border-gray-200 hover:border-purple-300'}`}>
+                        {t}
+                      </button>
+                    ))}
+                  </div>
+                  {selectedTraits.length > 0 && (
+                    <div className="mt-4 bg-purple-50 rounded-xl p-4">
+                      <p className="text-sm text-purple-800 font-medium">השבוע התחזקו בי: {selectedTraits.join(', ')}</p>
+                    </div>
+                  )}
+                </Section>
+
+                <Section title="ציון שבועי כולל">
+                  <div className="bg-white rounded-2xl shadow p-6">
+                    <p className="text-sm text-gray-500 mb-3 text-center">עד כמה אני מרוצה מהתהליך השבוע? (1–100)</p>
+                    <input type="range" min="1" max="100" value={weekScore}
+                      onChange={e => setWeekScore(Number(e.target.value))}
+                      className="w-full accent-purple-600" />
+                    <div className="text-center mt-3">
+                      <span className="text-4xl font-bold text-purple-700">{weekScore}</span>
+                      <span className="text-gray-400 text-sm"> / 100</span>
+                    </div>
+                    <p className="text-center text-sm text-gray-500 mt-2">
+                      {weekScore >= 80 ? '🌟 שבוע מצוין — ממשיך בכיוון הזה!' :
+                       weekScore >= 60 ? '💪 שבוע טוב — יש התקדמות ברורה.' :
+                       weekScore >= 40 ? '🌱 שבוע של למידה — כל זיהוי הוא ניצחון.' :
+                       '🤍 שבוע מאתגר — העובדה שאתה כאן היא כבר הצלחה.'}
+                    </p>
+                  </div>
+                </Section>
+              </div>
+            )}
+
+            {tab === 'questions' && (
+              <div>
+                <Section title="שאלות מעקב שבועיות">
+                  <div className="space-y-4">
+                    {questions.map((q, i) => (
+                      <div key={q.id} className="bg-white rounded-2xl shadow p-4">
+                        <label className="block text-sm font-medium text-purple-800 mb-2">
+                          {i + 1}. {q.label}
+                        </label>
+                        <textarea
+                          rows={3}
+                          placeholder="כתוב כאן..."
+                          value={answers[q.id] || ''}
+                          onChange={e => setAnswers(prev => ({ ...prev, [q.id]: e.target.value }))}
+                          className="w-full border border-gray-200 rounded-xl p-3 text-sm text-gray-700 resize-none focus:outline-none focus:border-purple-400 focus:ring-1 focus:ring-purple-200"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </Section>
+
+                <Section title="כוונה לשבוע הבא">
+                  <div className="bg-white rounded-2xl shadow p-4">
+                    <label className="block text-sm font-medium text-purple-800 mb-2">
+                      משפט עוגן שאני לוקח לשבוע הבא:
+                    </label>
+                    <textarea rows={2} placeholder="כתוב כאן..."
+                      value={answers['anchor_next'] || ''}
+                      onChange={e => setAnswers(prev => ({ ...prev, anchor_next: e.target.value }))}
+                      className="w-full border border-gray-200 rounded-xl p-3 text-sm text-gray-700 resize-none focus:outline-none focus:border-purple-400 focus:ring-1 focus:ring-purple-200 mb-3" />
+                    <label className="block text-sm font-medium text-purple-800 mb-2">
+                      פעולה אחת שאני מתחייב לעשות אחרת:
+                    </label>
+                    <textarea rows={2} placeholder="כתוב כאן..."
+                      value={answers['action_next'] || ''}
+                      onChange={e => setAnswers(prev => ({ ...prev, action_next: e.target.value }))}
+                      className="w-full border border-gray-200 rounded-xl p-3 text-sm text-gray-700 resize-none focus:outline-none focus:border-purple-400 focus:ring-1 focus:ring-purple-200" />
+                  </div>
+                </Section>
+
+                <div className="bg-purple-600 rounded-2xl p-5 text-center text-white mt-4">
+                  <p className="text-lg font-bold mb-1">השבוע אני גאה בעצמי על כך ש...</p>
+                  <textarea rows={2} placeholder="כתוב כאן..."
+                    value={answers['proud'] || ''}
+                    onChange={e => setAnswers(prev => ({ ...prev, proud: e.target.value }))}
+                    className="w-full bg-white bg-opacity-20 border border-white border-opacity-30 rounded-xl p-3 text-sm text-white placeholder-purple-200 resize-none focus:outline-none focus:border-white mt-2" />
+                </div>
+              </div>
+            )}
+
+          </div>
+        </div>
+      );
+    }
+
+    ReactDOM.render(<App />, document.getElementById('root'));
+    </script>
+  </body>
+</html>
